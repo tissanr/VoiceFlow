@@ -15,11 +15,73 @@ Alles läuft **lokal** auf dem Gerät — kein Cloud-Dienst, kein API-Key, keine
 
 ---
 
-## Installation
+## Installation via Homebrew (empfohlen)
+
+Voraussetzung: [Homebrew](https://brew.sh) installiert, Apple Silicon Mac.
+
+```bash
+brew tap tissanr/voiceflow
+brew install --cask voiceflow
+```
+
+Die Python-Abhängigkeiten (~1 GB) werden automatisch eingerichtet — einige Minuten Geduld.
+
+Beim ersten Start fragt macOS nach Mikrofon, Accessibility und Input Monitoring — alle erlauben.
+
+### Deinstallation
+
+```bash
+brew uninstall --cask voiceflow
+rm -rf ~/.voiceflow   # Benutzerdaten entfernen (optional)
+```
+
+---
+
+## TODO: Homebrew-Tap veröffentlichen
+
+Bevor `brew tap tissanr/voiceflow` funktioniert, müssen diese Schritte einmalig erledigt werden:
+
+**1. Tap-Repo anlegen**
+
+Ein neues GitHub-Repo **`tissanr/homebrew-voiceflow`** erstellen (muss genau so heißen), dann:
+
+```bash
+# Im VoiceFlow-Verzeichnis:
+cp -r homebrew-tap /tmp/homebrew-voiceflow
+cd /tmp/homebrew-voiceflow
+git init && git add . && git commit -m "Initial tap"
+git remote add origin https://github.com/tissanr/homebrew-voiceflow.git
+git push -u origin main
+```
+
+**2. Ersten Release-Tag setzen**
+
+```bash
+# Im VoiceFlow-Verzeichnis:
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions baut dann automatisch das `.app`-Bundle, lädt es als Release hoch und zeigt den SHA256 in den Release-Notes an.
+
+**3. SHA256 im Cask eintragen**
+
+In `homebrew-tap/Casks/voiceflow.rb` den Platzhalter `PLACEHOLDER_SHA256_UPDATE_AFTER_FIRST_RELEASE` durch den SHA256 aus den Release-Notes ersetzen, dann in `homebrew-voiceflow` pushen.
+
+**4. Fertig** — ab jetzt funktioniert:
+
+```bash
+brew tap tissanr/voiceflow
+brew install --cask voiceflow
+```
+
+---
+
+## Manuelle Installation (Entwicklung)
 
 ```bash
 # 1. Repo klonen und ins Projektverzeichnis wechseln
-git clone <repo-url> VoiceFlow
+git clone https://github.com/tissanr/VoiceFlow.git VoiceFlow
 cd VoiceFlow
 
 # 2. Virtuelle Umgebung erstellen

@@ -1,6 +1,6 @@
 # VoiceFlow – Roadmap & Entwicklungsdokumentation
 
-> **Letzte Aktualisierung:** 2026-04-30 (Textausgabe-Modi semantisch getrennt)
+> **Letzte Aktualisierung:** 2026-05-12 (Homebrew-Distribution vorbereitet)
 > **Maintainer:** Eduard Munt
 > **Zweck:** Nachvollziehbare Entwicklungsgeschichte, aktueller Stand, offene Punkte
 
@@ -76,6 +76,37 @@ Hotkey losgelassen
 ---
 
 ## Abgeschlossen
+
+### 2026-05-12 — Distribution: Homebrew-Tap vorbereitet
+
+**Ziel:** Neue Nutzer sollen VoiceFlow via `brew install --cask voiceflow` installieren können.
+
+**Lösung:**
+
+- `build_app.py`: neue Flags `--python`, `--script`, `--dest`, `--bundle`
+  - `--bundle`: Quellcode wird in `Contents/Resources/src/` eingebettet; C-Launcher löst Pfade zur Laufzeit via `_NSGetExecutablePath` auf (kein Hardcoding mehr)
+  - `--python`/`--script`/`--dest`: erlauben dem Homebrew-Formula eigene Installationspfade zu setzen
+- `.github/workflows/release.yml`: Release-Pipeline – baut bei `git tag v*` automatisch das Bundle-App, verpackt es als ZIP und erstellt ein GitHub Release mit SHA256
+- `homebrew-tap/Casks/voiceflow.rb`: Cask-Formula – lädt fertiges `.app` herunter, richtet Python-Venv in `Contents/Resources/venv/` ein, entfernt Quarantäne
+- `homebrew-tap/Formula/voiceflow.rb`: Source-Formula – baut aus Quellcode, installiert nach `libexec`, verlinkt .app nach `~/Applications`
+- `homebrew-tap/README.md`: Installations-Dokumentation
+
+**Nächste Schritte:**
+
+1. Neues GitHub-Repo `tissanr/homebrew-voiceflow` anlegen
+2. Inhalt von `homebrew-tap/` dorthin pushen
+3. Ersten Release-Tag setzen: `git tag v1.0.0 && git push origin v1.0.0`
+4. SHA256 aus dem Release in `Casks/voiceflow.rb` eintragen
+
+**Geänderte/neue Dateien:**
+
+- `build_app.py`
+- `.github/workflows/release.yml` (neu)
+- `homebrew-tap/Casks/voiceflow.rb` (neu)
+- `homebrew-tap/Formula/voiceflow.rb` (neu)
+- `homebrew-tap/README.md` (neu)
+
+---
 
 ### 2026-05-12 — Feature: Terminal-Unterstützung (Text-Injektion in Terminal-Apps)
 

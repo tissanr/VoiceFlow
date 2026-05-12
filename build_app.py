@@ -85,6 +85,7 @@ LAUNCHER_C = """\
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreAudio/CoreAudio.h>
 #include <AudioToolbox/AudioToolbox.h>
+#include <mach-o/dyld.h>
 
 #define SOCKET_PATH    "/tmp/.voiceflow_inject.sock"
 #define CMD_BUF        (64 * 1024)  /* 64 KB – reicht für lange Diktat-Texte */
@@ -537,8 +538,7 @@ int main(void) {
     g_rec.capacity = g_rec.data ? INITIAL_MAX_SAMPLES : 0;
     pthread_mutex_init(&g_rec.lock, NULL);
 
-    const char *python = "##PYTHON_PATH##";
-    const char *script = "##SCRIPT_PATH##";
+    /* ##PATH_DECL## */
 
     pthread_t thread;
     pthread_create(&thread, NULL, socket_server, NULL);
@@ -562,32 +562,61 @@ int main(void) {
 """
 
 
-def build() -> None:
+_BUNDLE_PATH_DECL = """\
+    char _py_buf[4096], _sc_buf[4096];
+    {
+        char _exe[4096]; uint32_t _len = (uint32_t)sizeof(_exe);
+        _NSGetExecutablePath(_exe, &_len);
+        char *_s = strrchr(_exe, '/'); if (_s) *_s = '\\0';
+        _s = strrchr(_exe, '/'); if (_s) *_s = '\\0';
+        snprintf(_py_buf, sizeof(_py_buf), "%s/Resources/venv/bin/python3.12", _exe);
+        snprintf(_sc_buf, sizeof(_sc_buf), "%s/Resources/src/main.py", _exe);
+    }
+    const char *python = _py_buf;
+    const char *script = _sc_buf;\
+"""
+
+# Source files to copy into bundle (excludes venv, __pycache__, tests, build artefacts)
+_BUNDLE_DIRS = ["core", "ui", "settings", "tools", "resources"]
+_BUNDLE_FILES = ["main.py", "requirements.txt"]
+
+
+def build(
+    python_path: "Optional[Path]" = None,
+    script_path: "Optional[Path]" = None,
+    dest: "Optional[Path]" = None,
+    bundle: bool = False,
+) -> None:
+    import shutil
+
     print("🔨 Baue VoiceFlow.app …")
 
-    macos_dir = APP_DEST / "Contents" / "MacOS"
-    resources_dir = APP_DEST / "Contents" / "Resources"
+    app_dest = dest if dest else APP_DEST
+    macos_dir = app_dest / "Contents" / "MacOS"
+    resources_dir = app_dest / "Contents" / "Resources"
     macos_dir.mkdir(parents=True, exist_ok=True)
     resources_dir.mkdir(parents=True, exist_ok=True)
 
     # Info.plist
-    (APP_DEST / "Contents" / "Info.plist").write_text(INFO_PLIST)
+    (app_dest / "Contents" / "Info.plist").write_text(INFO_PLIST)
     print("   ✅ Info.plist geschrieben")
 
     # App-Icon kopieren
     icon_src = VOICEFLOW_DIR / "resources" / "VoiceFlow.icns"
     if icon_src.exists():
-        import shutil
-
         shutil.copy2(icon_src, resources_dir / "AppIcon.icns")
         print("   ✅ App-Icon kopiert")
 
-    # C-Launcher kompilieren – Pfade zum Zeitpunkt des Builds einbetten
-    python_path = VOICEFLOW_DIR / "venv" / "bin" / "python3.12"
-    script_path = VOICEFLOW_DIR / "main.py"
-    launcher_c = LAUNCHER_C.replace("##PYTHON_PATH##", str(python_path)).replace(
-        "##SCRIPT_PATH##", str(script_path)
-    )
+    # C-Launcher kompilieren
+    if bundle:
+        launcher_c = LAUNCHER_C.replace("/* ##PATH_DECL## */", _BUNDLE_PATH_DECL)
+    else:
+        py = python_path or (VOICEFLOW_DIR / "venv" / "bin" / "python3.12")
+        sc = script_path or (VOICEFLOW_DIR / "main.py")
+        launcher_c = LAUNCHER_C.replace(
+            "/* ##PATH_DECL## */",
+            f'    const char *python = "{py}";\n    const char *script = "{sc}";',
+        )
     with tempfile.NamedTemporaryFile(suffix=".c", delete=False, mode="w") as f:
         f.write(launcher_c)
         c_src = f.name
@@ -621,9 +650,29 @@ def build() -> None:
 
     print("   ✅ arm64 Launcher kompiliert")
 
+    # Bundle-Modus: Python-Quellcode ins Bundle kopieren
+    if bundle:
+        src_dir = resources_dir / "src"
+        if src_dir.exists():
+            shutil.rmtree(src_dir)
+        src_dir.mkdir()
+        for d in _BUNDLE_DIRS:
+            s = VOICEFLOW_DIR / d
+            if s.exists():
+                shutil.copytree(
+                    s,
+                    src_dir / d,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+                )
+        for fname in _BUNDLE_FILES:
+            s = VOICEFLOW_DIR / fname
+            if s.exists():
+                shutil.copy2(s, src_dir / fname)
+        print("   ✅ Quellcode ins Bundle kopiert")
+
     # Ad-hoc Code-Signing (damit macOS die Statusbar erlaubt)
     result = subprocess.run(
-        ["codesign", "--sign", "-", "--force", str(APP_DEST)],
+        ["codesign", "--sign", "-", "--force", str(app_dest)],
         capture_output=True,
         text=True,
     )
@@ -633,10 +682,28 @@ def build() -> None:
         print(f"   ⚠️  Signierung fehlgeschlagen: {result.stderr}")
 
     print()
-    print(f"✅ Fertig!  →  {APP_DEST}")
+    print(f"✅ Fertig!  →  {app_dest}")
     print()
-    print("Starten: Finder → Home → Applications → VoiceFlow.app")
+    if not bundle:
+        print("Starten: Finder → Home → Applications → VoiceFlow.app")
 
 
 if __name__ == "__main__":
-    build()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="VoiceFlow.app bauen")
+    parser.add_argument("--python", metavar="PATH", help="Pfad zum Python-Interpreter")
+    parser.add_argument("--script", metavar="PATH", help="Pfad zu main.py")
+    parser.add_argument("--dest", metavar="PATH", help="Ziel-Pfad für .app-Bundle")
+    parser.add_argument(
+        "--bundle",
+        action="store_true",
+        help="Bundle-Modus: Quellcode einbetten, Pfade zur Laufzeit auflösen",
+    )
+    args = parser.parse_args()
+    build(
+        python_path=Path(args.python) if args.python else None,
+        script_path=Path(args.script) if args.script else None,
+        dest=Path(args.dest) if args.dest else None,
+        bundle=args.bundle,
+    )

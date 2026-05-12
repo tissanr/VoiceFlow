@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: macos-14 # Apple Silicon (arm64)
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python 3.12 einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Abhängigkeiten installieren
+        run: |
+          python3.12 -m venv venv
+          venv/bin/pip install --quiet -r requirements.txt
+
+      - name: Bundle-App bauen
+        run: venv/bin/python3.12 build_app.py --bundle
+
+      - name: App verpacken
+        id: package
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          cd ~/Applications
+          zip -r --symlinks "VoiceFlow-${VERSION}.zip" VoiceFlow.app
+          SHA256=$(shasum -a 256 "VoiceFlow-${VERSION}.zip" | awk '{print $1}')
+          mv "VoiceFlow-${VERSION}.zip" "$GITHUB_WORKSPACE/"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "zipfile=VoiceFlow-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Release erstellen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "${{ steps.package.outputs.zipfile }}"
+          body: |
+            ## Installation via Homebrew
+
+            ```bash
+            brew tap tissanr/voiceflow
+            brew install --cask voiceflow
+            ```
+
+            Nach der Installation erstellt der Cask automatisch die Python-Umgebung (~1 GB, dauert einige Minuten).
+
+            ## Manuelle Installation
+
+            1. `VoiceFlow-${{ steps.package.outputs.version }}.zip` herunterladen und entpacken
+            2. `VoiceFlow.app` nach `~/Applications` verschieben
+            3. `xattr -dr com.apple.quarantine ~/Applications/VoiceFlow.app` ausführen
+            4. `~/Applications/VoiceFlow.app/Contents/Resources/src/setup.sh` ausführen
+            5. App starten
+
+            ## SHA256 (für Cask-Updates)
+            ```
+            ${{ steps.package.outputs.sha256 }}
+            ```
