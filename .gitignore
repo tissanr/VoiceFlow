@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+
+# Test & lint caches
+.pytest_cache/
+.ruff_cache/
+
+# macOS
+.DS_Store
+
+# Runtime data (lives in ~/.voiceflow/, not in repo)
+*.log
+*.lock
