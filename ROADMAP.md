@@ -1075,7 +1075,30 @@ Schnelles Klicken während eines laufenden Downloads oder der Init-Phase konnte 
 
 ## Geplant / Offen
 
-_(Hier neue Ideen und Issues eintragen)_
+### 🔄 Swift-Migration (Branch: `swift-migration`)
+
+Migration des gesamten Stacks von Python/C-Launcher auf Swift + WhisperKit.
+
+**Motivation:** Echte `.app` ohne C-Launcher-Hack, native Permissions, ~20 MB Bundle statt
+1,1 GB venv, triviales Homebrew Cask, bessere Startup-Zeit.
+
+**Phasendokumente:** [`docs/swift-migration/`](docs/swift-migration/README.md)
+
+| Phase                                              | Titel                          | Dauer  |
+| -------------------------------------------------- | ------------------------------ | ------ |
+| [1](docs/swift-migration/phase-1-foundation.md)    | Xcode-Projekt & Foundation     | 1–2 Wo |
+| [2](docs/swift-migration/phase-2-audio-input.md)   | Audio & Hotkey                 | 2–3 Wo |
+| [3](docs/swift-migration/phase-3-whisper.md)       | WhisperKit-Integration         | 3–4 Wo |
+| [4](docs/swift-migration/phase-4-llm.md)           | LLM Enhancement                | 3–4 Wo |
+| [5](docs/swift-migration/phase-5-text-delivery.md) | Text Delivery & AX API         | 3–4 Wo |
+| [6](docs/swift-migration/phase-6-ui.md)            | UI (MenuBar, Overlay, History) | 3–4 Wo |
+| [7](docs/swift-migration/phase-7-distribution.md)  | Distribution & Cleanup         | 1–2 Wo |
+
+**Gesamtschätzung:** 16–23 Wochen
+
+---
+
+### Sonstige offene Punkte
 
 - [ ] Cursor-Kontext für weitere Electron-Apps validieren (VS Code, Notion, Chrome)
 - [ ] Satzzeichen-Erkennung verbessern (Komma per Sprache einfügen)
